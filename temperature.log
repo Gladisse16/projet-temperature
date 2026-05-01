@@ -1,0 +1,31 @@
+[2026-04-26 14:13:52] [INFO ] === Démarrage du système de surveillance ===
+[2026-04-26 14:13:52] [ERROR] Connexion MySQL échouée : Access denied for user 'root'@'localhost' (using password: YES)
+[2026-04-26 14:13:52] [ERROR] Impossible de se connecter à MySQL. Vérifiez la configuration.
+[2026-04-26 14:14:56] [INFO ] === Démarrage du système de surveillance ===
+[2026-04-26 14:14:56] [ERROR] Connexion MySQL échouée : Access denied for user 'root'@'localhost' (using password: YES)
+[2026-04-26 14:14:56] [ERROR] Impossible de se connecter à MySQL. Vérifiez la configuration.
+[2026-04-26 14:16:52] [INFO ] === Démarrage du système de surveillance ===
+[2026-04-26 14:16:52] [ERROR] Connexion MySQL échouée : Access denied for user 'root'@'localhost' (using password: YES)
+[2026-04-26 14:16:52] [ERROR] Impossible de se connecter à MySQL. Vérifiez la configuration.
+[2026-04-26 14:22:14] [INFO ] === Démarrage du système de surveillance ===
+[2026-04-26 14:22:14] [INFO ] Connecté à MySQL : localhost/temperature_db
+[2026-04-26 14:22:14] [INFO ] Table 'temperature_readings' prête
+[2026-04-26 14:22:14] [ERROR] Impossible d'ouvrir COM3
+[2026-04-26 14:22:14] [ERROR] Impossible d'ouvrir le port série. Vérifiez la connexion Arduino.
+[2026-04-26 14:39:53] [INFO ] === Demarrage du systeme de surveillance ===
+[2026-04-26 14:39:53] [INFO ] Connecte a MySQL : localhost/temperature_db
+[2026-04-26 14:39:53] [INFO ] Table 'temperature_readings' prete
+[2026-04-26 14:39:53] [WARN ] Arduino non detecte - Mode SIMULATION active
+[2026-04-26 14:39:53] [INFO ] Donnees simulees toutes les 2 secondes
+[2026-04-26 14:40:37] [INFO ] Enregistrements: 20 | Erreurs: 0
+[2026-04-26 14:41:18] [INFO ] Enregistrements: 40 | Erreurs: 0
+[2026-04-26 14:41:59] [INFO ] Enregistrements: 60 | Erreurs: 0
+[2026-04-26 14:42:39] [INFO ] Enregistrements: 80 | Erreurs: 0
+[2026-04-26 14:43:19] [INFO ] Enregistrements: 100 | Erreurs: 0
+[2026-04-26 14:44:00] [INFO ] Enregistrements: 120 | Erreurs: 0
+[2026-04-26 14:44:40] [INFO ] Enregistrements: 140 | Erreurs: 0
+[2026-04-26 14:45:21] [INFO ] Enregistrements: 160 | Erreurs: 0
+[2026-04-26 14:46:01] [INFO ] Enregistrements: 180 | Erreurs: 0
+[2026-04-26 14:46:42] [INFO ] Enregistrements: 200 | Erreurs: 0
+[2026-04-26 14:47:22] [INFO ] Enregistrements: 220 | Erreurs: 0
+[2026-04-26 14:48:03] [INFO ] Enregistrements: 240 | Erreurs: 0

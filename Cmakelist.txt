@@ -1,0 +1,57 @@
+cmake_minimum_required(VERSION 3.16)
+project(TempMonitor VERSION 1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# ── Sources ──────────────────────────────────────────────────
+add_executable(temp_monitor main.cpp)
+
+# ── libserialport ─────────────────────────────────────────────
+# Linux  : sudo apt install libserialport-dev
+# macOS  : brew install libserialport
+# Windows: vcpkg install libserialport
+find_library(SERIALPORT_LIB serialport REQUIRED)
+find_path(SERIALPORT_INC libserialport.h)
+target_include_directories(temp_monitor PRIVATE ${SERIALPORT_INC})
+target_link_libraries(temp_monitor PRIVATE ${SERIALPORT_LIB})
+
+# ── MySQL Connector ───────────────────────────────────────────
+# Linux  : sudo apt install libmysqlclient-dev
+# macOS  : brew install mysql-client
+find_package(PkgConfig QUIET)
+if(PkgConfig_FOUND)
+    pkg_check_modules(MYSQL mysqlclient)
+endif()
+
+if(NOT MYSQL_FOUND)
+    find_library(MYSQL_LIB mysqlclient
+        PATHS
+            /usr/lib/x86_64-linux-gnu
+            /usr/lib/aarch64-linux-gnu
+            /usr/local/lib
+            "C:/Program Files/MySQL/MySQL Server 8.0/lib"
+    )
+    find_path(MYSQL_INC mysql.h
+        PATHS
+            /usr/include/mysql
+            /usr/local/include/mysql
+            "C:/Program Files/MySQL/MySQL Server 8.0/include"
+    )
+    set(MYSQL_LIBRARIES    ${MYSQL_LIB})
+    set(MYSQL_INCLUDE_DIRS ${MYSQL_INC})
+endif()
+
+target_include_directories(temp_monitor PRIVATE ${MYSQL_INCLUDE_DIRS})
+target_link_libraries(temp_monitor PRIVATE ${MYSQL_LIBRARIES})
+
+# ── Flags ─────────────────────────────────────────────────────
+if(MSVC)
+    target_compile_options(temp_monitor PRIVATE /W4)
+else()
+    target_compile_options(temp_monitor PRIVATE -Wall -Wextra -O2)
+endif()
+
+message(STATUS "MySQL libs  : ${MYSQL_LIBRARIES}")
+message(STATUS "MySQL inc   : ${MYSQL_INCLUDE_DIRS}")
+message(STATUS "Serial lib  : ${SERIALPORT_LIB}")

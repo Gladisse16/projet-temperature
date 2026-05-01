@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Surveillance Température — Arduino</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --surface2:  #1f2937;
+    --border:    #30363d;
+    --accent:    #f97316;
+    --accent2:   #3b82f6;
+    --cold:      #06b6d4;
+    --hot:       #ef4444;
+    --ok:        #22c55e;
+    --text:      #e6edf3;
+    --muted:     #7d8590;
+    --mono:      'Space Mono', monospace;
+    --sans:      'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--ok);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* ── Main layout ── */
+  main { padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
+
+  /* ── Metric cards ── */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .card:hover { border-color: var(--accent); }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-accent, var(--accent));
+  }
+
+  .card-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .card-value {
+    font-family: var(--mono);
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--card-color, var(--text));
+  }
+
+  .card-unit {
+    font-size: 16px;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+
+  .card-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+    font-family: var(--mono);
+  }
+
+  /* ── Charts row ── */
+  .charts {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .chart-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 16px;
+  }
+
+  canvas { width: 100% !important; }
+
+  /* ── Table ── */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table-title {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+  }
+
+  .badge {
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-family: var(--mono);
+    font-weight: 700;
+  }
+
+  .badge-ok   { background: #166534; color: #86efac; }
+  .badge-high { background: #7f1d1d; color: #fca5a5; }
+  .badge-low  { background: #1e3a5f; color: #93c5fd; }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  th {
+    padding: 12px 20px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 12px 20px;
+    font-size: 13px;
+    font-family: var(--mono);
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  .temp-val { color: var(--accent); font-weight: 700; }
+  .hum-val  { color: var(--accent2); }
+
+  /* ── Alert banner ── */
+  #alert-banner {
+    background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);
+    border: 1px solid #ef4444;
+    border-radius: 8px;
+    padding: 14px 20px;
+    margin-bottom: 20px;
+    display: none;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  #alert-banner.show { display: flex; }
+
+  /* ── Controls ── */
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s;
+  }
+
+  button:hover { background: var(--surface2); border-color: var(--accent); color: var(--accent); }
+  button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ── Gauge ── */
+  .gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 8px;
+  }
+
+  .gauge-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+  }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center;
+    padding: 20px;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: var(--mono);
+    border-top: 1px solid var(--border);
+  }
+
+  @media (max-width: 900px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .charts  { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🌡</div>
+    <div>
+      <h1>Temp<span>Monitor</span></h1>
+      <div style="font-size:11px;color:var(--muted);font-family:var(--mono)">Arduino + C++ + MySQL</div>
+    </div>
+  </div>
+  <div class="status-bar">
+    <div class="dot" id="conn-dot"></div>
+    <span id="conn-label">Simulation active</span>
+    <span style="margin-left:12px" id="last-update">—</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Alert banner -->
+  <div id="alert-banner">
+    <span style="font-size:20px">⚠</span>
+    <span id="alert-msg">Température élevée détectée !</span>
+  </div>
+
+  <!-- Metric cards -->
+  <div class="metrics">
+    <div class="card" style="--card-accent: var(--accent); --card-color: var(--accent)">
+      <div class="card-label">Température actuelle</div>
+      <div class="card-value" id="cur-temp">—<span class="card-unit">°C</span></div>
+      <div class="card-sub" id="temp-trend">—</div>
+    </div>
+    <div class="card" style="--card-accent: var(--accent2); --card-color: var(--accent2)">
+      <div class="card-label">Humidité</div>
+      <div class="card-value" id="cur-hum">—<span class="card-unit">%</span></div>
+      <div class="card-sub" id="hum-trend">—</div>
+    </div>
+    <div class="card" style="--card-accent: var(--ok)">
+      <div class="card-label">Min / Max (session)</div>
+      <div class="card-value" id="min-max" style="font-size:22px;margin-top:6px">— / —</div>
+      <div class="card-sub" id="minmax-time">—</div>
+    </div>
+    <div class="card" style="--card-accent: var(--muted)">
+      <div class="card-label">Lectures totales</div>
+      <div class="card-value" id="total-reads">0</div>
+      <div class="card-sub" id="alert-count">Alertes : 0</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="active" onclick="setInterval_(2000, this)">2 s</button>
+    <button onclick="setInterval_(5000, this)">5 s</button>
+    <button onclick="setInterval_(10000, this)">10 s</button>
+    <button onclick="clearHistory()">Effacer historique</button>
+    <button onclick="exportCSV()">Exporter CSV</button>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts">
+    <div class="chart-card">
+      <div class="chart-title">Historique Température &amp; Humidité</div>
+      <canvas id="lineChart" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Distribution</div>
+      <canvas id="barChart" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-card">
+    <div class="table-header">
+      <span class="table-title">Dernières lectures</span>
+      <span style="font-size:12px;font-family:var(--mono);color:var(--muted)" id="row-count">0 enregistrements</span>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Horodatage</th>
+          <th>Temp (°C)</th>
+          <th>Humidité (%)</th>
+          <th>Statut</th>
+        </tr>
+      </thead>
+      <tbody id="data-table"></tbody>
+    </table>
+  </div>
+
+</main>
+
+<footer>
+  TempMonitor v1.0 — Liaison Arduino ↔ C++ ↔ MySQL | Dashboard HTML5
+</footer>
+
+<script>
+// ── État de l'application ────────────────────────────────────
+const MAX_POINTS = 60;
+const TEMP_HIGH  = 30;
+const TEMP_LOW   = 5;
+
+let history      = [];
+let labels       = [];
+let tempData     = [];
+let humData      = [];
+let totalReads   = 0;
+let alertCount   = 0;
+let sessionMin   = Infinity;
+let sessionMax   = -Infinity;
+let updateTimer  = null;
+let simInterval  = 2000;
+let rowId        = 0;
+
+// ── Simulation de données Arduino ──────────────────────────
+function simulateSensor() {
+  const now  = new Date();
+  const hour = now.getHours();
+
+  // Variation réaliste selon l'heure
+  const base = 20 + Math.sin((hour - 6) * Math.PI / 12) * 6;
+  const temp = +(base + (Math.random() - 0.5) * 3).toFixed(1);
+  const hum  = +(55 + (Math.random() - 0.5) * 10).toFixed(1);
+
+  return { temp, hum, ts: now };
+}
+
+// ── Mise à jour de l'interface ───────────────────────────────
+function updateUI(reading) {
+  totalReads++;
+  if (reading.temp < sessionMin) sessionMin = reading.temp;
+  if (reading.temp > sessionMax) sessionMax = reading.temp;
+
+  // Cartes métriques
+  document.getElementById('cur-temp').innerHTML  = reading.temp + '<span class="card-unit">°C</span>';
+  document.getElementById('cur-hum').innerHTML   = reading.hum  + '<span class="card-unit">%</span>';
+  document.getElementById('total-reads').textContent = totalReads;
+  document.getElementById('min-max').textContent  = sessionMin.toFixed(1) + ' / ' + sessionMax.toFixed(1);
+  document.getElementById('minmax-time').textContent = 'Session';
+
+  // Tendance (flèche)
+  if (tempData.length > 1) {
+    const prev = tempData[tempData.length - 2];
+    const diff = reading.temp - prev;
+    const arrow = diff > 0.2 ? '↑' : diff < -0.2 ? '↓' : '→';
+    const col   = diff > 0.2 ? '#ef4444' : diff < -0.2 ? '#06b6d4' : '#7d8590';
+    document.getElementById('temp-trend').innerHTML =
+      `<span style="color:${col}">${arrow} ${diff > 0 ? '+' : ''}${diff.toFixed(1)} vs précédent</span>`;
+  }
+
+  // Alerte
+  const banner = document.getElementById('alert-banner');
+  if (reading.temp >= TEMP_HIGH) {
+    alertCount++;
+    document.getElementById('alert-msg').textContent =
+      `⚠ Température élevée : ${reading.temp}°C (seuil : ${TEMP_HIGH}°C)`;
+    banner.classList.add('show');
+    setTimeout(() => banner.classList.remove('show'), 5000);
+  } else if (reading.temp <= TEMP_LOW) {
+    alertCount++;
+    document.getElementById('alert-msg').textContent =
+      `❄ Température basse : ${reading.temp}°C (seuil : ${TEMP_LOW}°C)`;
+    banner.classList.add('show');
+    setTimeout(() => banner.classList.remove('show'), 5000);
+  }
+  document.getElementById('alert-count').textContent = 'Alertes : ' + alertCount;
+
+  // Horodatage
+  const ts = reading.ts.toLocaleTimeString('fr-FR');
+  document.getElementById('last-update').textContent = 'Mis à jour : ' + ts;
+
+  // Données graphique
+  if (labels.length >= MAX_POINTS) {
+    labels.shift(); tempData.shift(); humData.shift();
+  }
+  labels.push(ts);
+  tempData.push(reading.temp);
+  humData.push(reading.hum);
+  lineChart.update('none');
+
+  // Distribution
+  updateDistribution(reading.temp);
+
+  // Table
+  addTableRow(++rowId, ts, reading.temp, reading.hum);
+  document.getElementById('row-count').textContent = rowId + ' enregistrements';
+}
+
+function addTableRow(id, ts, temp, hum) {
+  const tbody = document.getElementById('data-table');
+  const tr = document.createElement('tr');
+  const alert = temp >= TEMP_HIGH ? 'high' : temp <= TEMP_LOW ? 'low' : 'ok';
+  const badgeClass = { ok:'badge-ok', high:'badge-high', low:'badge-low' }[alert];
+  const badgeLabel = { ok:'Normal', high:'Chaud', low:'Froid' }[alert];
+
+  tr.innerHTML = `
+    <td style="color:var(--muted)">${id}</td>
+    <td>${ts}</td>
+    <td class="temp-val">${temp.toFixed(1)}</td>
+    <td class="hum-val">${hum.toFixed(1)}</td>
+    <td><span class="badge ${badgeClass}">${badgeLabel}</span></td>`;
+
+  tbody.insertBefore(tr, tbody.firstChild);
+  // Conserver max 20 lignes
+  while (tbody.rows.length > 20) tbody.deleteRow(tbody.rows.length - 1);
+}
+
+// ── Graphique linéaire ───────────────────────────────────────
+const ctxLine = document.getElementById('lineChart').getContext('2d');
+const lineChart = new Chart(ctxLine, {
+  type: 'line',
+  data: {
+    labels: labels,
+    datasets: [
+      {
+        label: 'Température (°C)',
+        data: tempData,
+        borderColor: '#f97316',
+        backgroundColor: 'rgba(249,115,22,0.1)',
+        fill: true,
+        tension: 0.4,
+        pointRadius: 2,
+        borderWidth: 2,
+        yAxisID: 'y',
+      },
+      {
+        label: 'Humidité (%)',
+        data: humData,
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59,130,246,0.05)',
+        fill: false,
+        tension: 0.4,
+        pointRadius: 2,
+        borderWidth: 1.5,
+        yAxisID: 'y1',
+      }
+    ]
+  },
+  options: {
+    animation: false,
+    responsive: true,
+    interaction: { intersect: false, mode: 'index' },
+    plugins: {
+      legend: { labels: { color: '#7d8590', font: { size: 11 } } }
+    },
+    scales: {
+      x: {
+        ticks: { color: '#7d8590', maxTicksLimit: 8, font: { size: 10, family: 'Space Mono' } },
+        grid: { color: '#21262d' }
+      },
+      y: {
+        title: { display: true, text: '°C', color: '#f97316', font: { size: 11 } },
+        ticks: { color: '#f97316', font: { size: 10 } },
+        grid: { color: '#21262d' }
+      },
+      y1: {
+        position: 'right',
+        title: { display: true, text: '%', color: '#3b82f6', font: { size: 11 } },
+        ticks: { color: '#3b82f6', font: { size: 10 } },
+        grid: { display: false }
+      }
+    }
+  }
+});
+
+// ── Graphique de distribution ────────────────────────────────
+const distBuckets = new Array(10).fill(0);
+const distLabels  = ['<10','10-12','12-14','14-16','16-18','18-20','20-22','22-24','24-26','>26'];
+
+function updateDistribution(temp) {
+  const i = temp < 10 ? 0
+          : temp > 26 ? 9
+          : Math.min(9, Math.floor((temp - 10) / 2) + 1);
+  distBuckets[i]++;
+  barChart.update('none');
+}
+
+const ctxBar = document.getElementById('barChart').getContext('2d');
+const barChart = new Chart(ctxBar, {
+  type: 'bar',
+  data: {
+    labels: distLabels,
+    datasets: [{
+      label: 'Fréquence',
+      data: distBuckets,
+      backgroundColor: distLabels.map((_, i) =>
+        i === 0 || i === 9 ? 'rgba(239,68,68,0.7)' : 'rgba(249,115,22,0.6)'
+      ),
+      borderRadius: 4,
+      borderWidth: 0,
+    }]
+  },
+  options: {
+    animation: false,
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { ticks: { color: '#7d8590', font: { size: 9, family: 'Space Mono' } }, grid: { color: '#21262d' } },
+      y: { ticks: { color: '#7d8590', font: { size: 10 } }, grid: { color: '#21262d' } }
+    }
+  }
+});
+
+// ── Contrôles ────────────────────────────────────────────────
+function setInterval_(ms, btn) {
+  simInterval = ms;
+  document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  clearInterval(updateTimer);
+  updateTimer = setInterval(tick, simInterval);
+}
+
+function clearHistory() {
+  labels.length = tempData.length = humData.length = 0;
+  document.getElementById('data-table').innerHTML = '';
+  Object.assign({}, distBuckets.fill(0));
+  lineChart.update();
+  barChart.update();
+  totalReads = alertCount = rowId = 0;
+  sessionMin = Infinity; sessionMax = -Infinity;
+}
+
+function exportCSV() {
+  let csv = 'id,timestamp,temperature,humidity\n';
+  document.querySelectorAll('#data-table tr').forEach(tr => {
+    const cells = tr.querySelectorAll('td');
+    if (cells.length >= 4) {
+      csv += `${cells[0].textContent},${cells[1].textContent},${cells[2].textContent},${cells[3].textContent}\n`;
+    }
+  });
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'temperature_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+}
+
+// ── Boucle principale ────────────────────────────────────────
+function tick() {
+  const reading = simulateSensor();
+  updateUI(reading);
+}
+
+// Démarre la simulation
+updateTimer = setInterval(tick, simInterval);
+tick(); 
+</script>
+</body>
+</html>
